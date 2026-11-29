@@ -19,8 +19,6 @@ Use [Conventional Commits](https://www.conventionalcommits.org/) and open a PR f
 
 The review loop, the release steps and the roles are in [docs/process/workflow.md](docs/process/workflow.md).
 
-The review loop, the release steps and the roles are in [docs/process/workflow.md](docs/process/workflow.md).
-
 ## Conventions
 
 The full rules, with examples, live in two documents — read both before writing code:

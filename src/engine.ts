@@ -9,7 +9,7 @@ export type PublishChange = (entities: readonly string[]) => void;
 
 const noopPublish: PublishChange = () => {};
 
-/** Total attempts a flow gets before `ctx.conflictError()` surfaces (docs/architecture.md § Contention). */
+/** Total attempts a flow gets before `ctx.conflictError()` surfaces (docs/architecture.md, Semantics: Contention). */
 export const MAX_RUN_EFFECTS_ATTEMPTS = 3;
 
 /** Opens a unit of work, commits on success, rolls back on throw. `TTx` is an opaque transaction handle. */
@@ -255,7 +255,7 @@ const attempt = <T, E, TTx>(
   );
 
 /**
- * Runs `flow` and applies its batch atomically, retrying as docs/architecture.md § Contention describes, then
+ * Runs `flow` and applies its batch atomically, retrying as docs/architecture.md (Semantics: Contention) describes, then
  * `ctx.conflictError()`. `publish` fires only after a commit that wrote.
  */
 export const runEffects = <T, E, TTx>(

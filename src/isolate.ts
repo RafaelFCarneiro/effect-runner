@@ -13,7 +13,7 @@ export const runIsolated = (work: () => unknown, onFailure: (cause: unknown) => 
       const reported = onFailure(cause);
       if (isThenable(reported)) Promise.resolve(reported).then(undefined, ignoreFailure);
     } catch {
-      ignoreFailure();
+      // Nowhere left to report to.
     }
   };
   try {

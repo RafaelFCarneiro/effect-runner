@@ -47,7 +47,7 @@ Review is the backstop, not the gate.
    `remeda`.
 2. **The adapter port is the public API.** Every export of `src/index.ts` is semver-governed — the data contract
    (`Persistable`, `PersistOutcome`, `FlowOutcome`, `PersistOp`, `PersistenceMeta`/`withPersistenceMeta`,
-   `INITIAL_VERSION`), the port (`TransactionRunner`, `EntityApplier`, `ApplierRegistry`, `ReadBack`,
+   `INITIAL_VERSION`, `checkVersion`), the port (`TransactionRunner`, `EntityApplier`, `ApplierRegistry`, `ReadBack`,
    `IsTransientContention`, `IsConflict`, `raiseConflictWhen`, `serializeTransactions`, `EngineContext`, `PublishChange`,
    `VersionConflict`), the change bus (`ChangeBus`, `ChangeBusOptions`, `createChangeBus`), the cross-process bus
    (`ChangeLogStore`, `createRelayedChangeBus`, `startChangeRelay`, `planRelayBatch`, `pruneCutoff`, `shouldRead`, and
@@ -118,8 +118,8 @@ Never mention the originating application's domain (its entities, tools, storage
 
 When addressing review feedback, triage first: run the comments through the `engine-review-triage` agent, which
 classifies each as valid, already covered or out of scope and drafts the replies. Fix only the valid ones. Then reply
-to every open review comment after the work is done, referencing the commit SHA that resolves it (for a thread not
-fixed, the reason and the SHA of the round's head commit). Use `gh api graphql` with `addPullRequestReviewThreadReply` (the REST replies endpoint is
+to every open review comment after the work is done, referencing the commit SHA that resolves it (for a thread
+not fixed, the reason and the SHA of the round's head commit). Use `gh api graphql` with `addPullRequestReviewThreadReply` (the REST replies endpoint is
 unreliable). Do this without waiting to be asked.
 
 ## Tech debt

@@ -34,7 +34,7 @@ const describeSkipped = ({ id, skipped }: ChangeLogSkipped): Error =>
   new Error(`change log record ${id} skipped: ${skipped}`);
 
 const MAX_TIMER_DELAY_MS = 2 ** 31 - 1;
-const MAX_RETENTION_MS = 4e15;
+const MAX_RETENTION_FOR_VALID_DATE_MS = 4e15;
 
 const MIN_RETENTION_IN_POLLS = 2;
 
@@ -42,7 +42,7 @@ const RelayTimings = z
   .object({
     pollMs: z.number().int().positive().max(MAX_TIMER_DELAY_MS),
     pruneEveryMs: z.number().int().positive().max(MAX_TIMER_DELAY_MS),
-    retentionMs: z.number().nonnegative().max(MAX_RETENTION_MS),
+    retentionMs: z.number().nonnegative().max(MAX_RETENTION_FOR_VALID_DATE_MS),
     batchLimit: z.number().int().positive(),
   })
   .refine(({ pollMs, retentionMs }) => retentionMs >= MIN_RETENTION_IN_POLLS * pollMs, {

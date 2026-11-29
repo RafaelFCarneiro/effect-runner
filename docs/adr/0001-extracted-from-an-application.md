@@ -16,9 +16,11 @@ decision trail.
 1. The engine is published as `@rfc0/effect-runner`, MIT-licensed, public on npm.
 2. **The adapter port is the public API.** Every export of `src/index.ts` is semver-governed: the data
    contract (`PersistOp`, `Persistable`, `PersistOutcome`, `FlowOutcome`, `PersistenceMeta`/`withPersistenceMeta`,
-   `INITIAL_VERSION`), the port an integrator implements (`TransactionRunner`, `EntityApplier`,
-   `ApplierRegistry`, `ReadBack`, `IsTransientContention`, `EngineContext`, `PublishChange`, `VersionConflict`),
-   and the entry points and helpers (`runEffects`, `runEffectsSequence`, `SequenceOutcome`, `isRetryable`,
+   `INITIAL_VERSION`, `checkVersion`), the port an integrator implements (`TransactionRunner`, `EntityApplier`,
+   `ApplierRegistry`, `ReadBack`, `IsTransientContention`, `IsConflict`, `raiseConflictWhen`, `serializeTransactions`,
+   `EngineContext`, `PublishChange`, `VersionConflict`), the change bus (`ChangeBus`, `ChangeBusOptions`,
+   `createChangeBus`), the cross-process bus (`ChangeLogStore`, `createRelayedChangeBus`, `startChangeRelay`,
+   `planRelayBatch`, `pruneCutoff`, `shouldRead`, and their types), and the entry points and helpers (`runEffects`, `runEffectsSequence`, `SequenceOutcome`, `isRetryable`,
    `MAX_RUN_EFFECTS_ATTEMPTS`). A breaking change to any of them is a **semver-major**; the policy is defined by
    the index exports, so this list follows `src/index.ts` rather than the other way round.
 3. The engine stays **driver-and-consumer-free**: it depends only on `zod`, `neverthrow` and `remeda`, imports
