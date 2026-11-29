@@ -50,19 +50,20 @@ describe('serializeTransactions', () => {
   it('keeps arrival order', async () => {
     const { runner } = makeRecordingRunner();
     const serialized = serializeTransactions(runner);
-    const started: number[] = [];
+    const finished: number[] = [];
     const gate = defer();
     const run = (n: number, wait: Promise<void>) =>
       serialized.runInTransaction(async () => {
-        started.push(n);
         await wait;
+        finished.push(n);
       });
 
     const runs = [run(1, gate.promise), run(2, Promise.resolve()), run(3, Promise.resolve())];
+    await flush();
     gate.release();
     await Promise.all(runs);
 
-    expect(started).toEqual([1, 2, 3]);
+    expect(finished).toEqual([1, 2, 3]);
   });
 
   it('frees the next run when one rejects, and the rejection reaches only its own caller', async () => {

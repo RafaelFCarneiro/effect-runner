@@ -110,7 +110,8 @@ both causes share the immediate attempts, as before.
 blocks the event loop, and a lock held by another transaction of the same process cannot be released meanwhile.
 Serializing the runner keeps one write in flight per process, so the only locks left to wait for belong to other
 processes, and the schedule waits for those without blocking ([ADR 0004](adr/0004-serialized-transactions-and-contention-backoff.md)).
-Reads that do not go through the runner are not queued.
+Reads that do not go through the runner are not queued. A transaction must never start another through the same
+serialized runner: the inner one would queue behind the outer one forever.
 
 **Idempotency.** An `insert` may carry `idempotencyKey`. The applier writes it to a fixed key column and, on a
 duplicate key, skips the write and returns `applied: false` with `read` reflecting the existing row. Inserts are

@@ -39,6 +39,8 @@ is real and must resolve without freezing either one.
   processes, and the schedule waits for it without blocking anyone.
 - Only transactions that go through the decorated runner are queued. A write that bypasses it would fail at once on a
   held lock instead of waiting its turn; reads need not go through it.
+- A transaction must never start another through the same serialized runner: the inner one would queue behind the
+  outer one forever.
 - The total wait before a contention failure surfaces is the sum of the schedule; the consumer picks it. The pause
   is a plain delay, with no jitter.
 - A pending pause holds the retrying call open, and its timer keeps the process alive until it fires.

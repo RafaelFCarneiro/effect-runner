@@ -23,7 +23,8 @@ const ignoreSettled = (): void => {};
 /**
  * Decorates a runner so its transactions run one at a time, in arrival order, queued asynchronously. A run that
  * rejects or throws frees its place and still rejects to its own caller. For a store with one writer at a time,
- * where waiting on a lock inside a synchronous driver would block the very work that must release it.
+ * where waiting on a lock inside a synchronous driver would block the very work that must release it. A transaction
+ * must never start another through the same serialized runner: the inner one would queue behind the outer forever.
  */
 export const serializeTransactions = <TTx>(runner: TransactionRunner<TTx>): TransactionRunner<TTx> => {
   // The tail settles whether the previous run succeeded or not, so one failure never stalls the queue.
@@ -49,7 +50,7 @@ export type EngineContext<TTx, E> = {
    * Pauses (ms) taken, one per retry, after an attempt fails with transient contention: the engine waits outside any
    * transaction with the event loop free, then re-runs the flow. Its length bounds those retries, separately from
    * `MAX_RUN_EFFECTS_ATTEMPTS`, which then bounds only version conflicts. Absent, contention retries immediately
-   * within `MAX_RUN_EFFECTS_ATTEMPTS`, like a version conflict.
+   * within `MAX_RUN_EFFECTS_ATTEMPTS`, like a version conflict. An empty schedule means no contention retries.
    */
   contentionBackoffMs?: readonly number[];
   /** Receives a failure (throw or async rejection) from `publish`; a committed write is never failed by its notification. */
@@ -160,7 +161,7 @@ const applyPersistable = async <TTx>(
 
 /** A `VersionConflict` or adapter-classified transient contention retries; anything else propagates. */
 export const isRetryable = (cause: unknown, isTransientContention: IsTransientContention): boolean =>
-  cause instanceof VersionConflict || isTransientContention(cause);
+  toRetryStatus(cause, isTransientContention) !== undefined;
 
 /** Why a batch did not apply: another writer won (`conflict`) or the store was momentarily busy (`contention`). */
 const ApplyStatus = z.enum(['applied', 'conflict', 'contention']);
@@ -174,7 +175,8 @@ const toRetryStatus = (cause: unknown, isTransientContention: IsTransientContent
   return isTransientContention(cause) ? { status: ApplyStatus.enum.contention } : undefined;
 };
 
-/** Applies the batch in one transaction; any status but `applied` means rolled back and retryable. An empty batch skips the transaction. */
+/** Applies the batch in one transaction; any status but `applied` means rolled back and retryable.
+ *  An empty batch skips the transaction. */
 const applyBatch = async <TTx>(
   runner: TransactionRunner<TTx>,
   isTransientContention: IsTransientContention,
@@ -255,7 +257,9 @@ const attempt = <T, E, TTx>(
   publish: PublishChange,
 ): ResultAsync<T, E> =>
   flow().andThen(({ persist, response }) =>
-    ResultAsync.fromSafePromise(applyBatch(ctx.runner, ctx.isTransientContention, registry, persist)).andThen((result) => {
+    ResultAsync.fromSafePromise(
+      applyBatch(ctx.runner, ctx.isTransientContention, registry, persist),
+    ).andThen((result) => {
       if (result.status === ApplyStatus.enum.applied) {
         publishChangedEntities(ctx, result.outcomes, publish);
         return okAsync(resolveResponse(response, result.outcomes));
@@ -271,7 +275,8 @@ const attempt = <T, E, TTx>(
  * Runs `flow`, applies its `persist` batch atomically via the registry's appliers, and returns its response.
  * A version conflict rolls back and re-runs `flow` up to `MAX_RUN_EFFECTS_ATTEMPTS` times in
  * total, then yields `ctx.conflictError()`; transient contention does the same, unless `ctx.contentionBackoffMs` is
- * set, in which case it re-runs after each of those pauses and yields the error once they are spent. `publish` fires after a commit that applied at least one write, not for empty or all-duplicate batches.
+ * set, in which case it re-runs after each of those pauses and yields the error once they are spent.
+ * `publish` fires after a commit that applied at least one write, not for empty or all-duplicate batches.
  */
 export const runEffects = <T, E, TTx>(
   ctx: EngineContext<TTx, E>,
