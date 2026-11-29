@@ -1,5 +1,6 @@
 import { errAsync, okAsync, type Result, ResultAsync } from 'neverthrow';
 import * as R from 'remeda';
+import { z } from 'zod';
 import { runIsolated } from './isolate.js';
 import { PersistOp, type FlowOutcome, type Persistable, type PersistOutcome } from './persistable.js';
 
@@ -17,6 +18,23 @@ export type TransactionRunner<TTx> = {
   runInTransaction: <T>(work: (tx: TTx) => Promise<T>) => Promise<T>;
 };
 
+const ignoreSettled = (): void => {};
+
+/**
+ * Runs the runner's transactions one at a time, in arrival order. A transaction must never start another through
+ * it: the inner one would wait for itself.
+ */
+export const serializeTransactions = <TTx>(runner: TransactionRunner<TTx>): TransactionRunner<TTx> => {
+  let tail: Promise<void> = Promise.resolve();
+  return {
+    runInTransaction: <T>(work: (tx: TTx) => Promise<T>): Promise<T> => {
+      const run = tail.then(() => runner.runInTransaction(work));
+      tail = run.then(ignoreSettled, ignoreSettled);
+      return run;
+    },
+  };
+};
+
 /** Classifies a thrown failure as retryable transient contention (e.g. a busy lock) vs a genuine error. */
 export type IsTransientContention = (cause: unknown) => boolean;
 
@@ -25,6 +43,11 @@ export type EngineContext<TTx, E> = {
   runner: TransactionRunner<TTx>;
   isTransientContention: IsTransientContention;
   conflictError: () => E;
+  /**
+   * Pauses before each contention retry; its length bounds them (`[]`: none). Absent, contention retries like a
+   * version conflict.
+   */
+  contentionBackoffMs?: readonly number[];
   /** Receives a failure (throw or async rejection) from `publish`; a committed write is never failed by its notification. */
   onPublishError?: (cause: unknown) => void;
 };
@@ -133,16 +156,26 @@ const applyPersistable = async <TTx>(
 
 /** A `VersionConflict` or adapter-classified transient contention retries; anything else propagates. */
 export const isRetryable = (cause: unknown, isTransientContention: IsTransientContention): boolean =>
-  cause instanceof VersionConflict || isTransientContention(cause);
+  toRetryStatus(cause, isTransientContention) !== undefined;
 
-/** Applies the batch in one transaction; `applied: false` means rolled back and retryable. An empty batch skips the transaction. */
+const ApplyStatus = z.enum(['applied', 'conflict', 'contention']);
+
+type ApplyResult =
+  | { status: typeof ApplyStatus.enum.applied; outcomes: PersistOutcome[] }
+  | { status: typeof ApplyStatus.enum.conflict | typeof ApplyStatus.enum.contention };
+
+const toRetryStatus = (cause: unknown, isTransientContention: IsTransientContention): ApplyResult | undefined => {
+  if (cause instanceof VersionConflict) return { status: ApplyStatus.enum.conflict };
+  return isTransientContention(cause) ? { status: ApplyStatus.enum.contention } : undefined;
+};
+
 const applyBatch = async <TTx>(
   runner: TransactionRunner<TTx>,
   isTransientContention: IsTransientContention,
   registry: ApplierRegistry<TTx>,
   persist: Persistable[],
-): Promise<{ applied: boolean; outcomes: PersistOutcome[] }> => {
-  if (persist.length === 0) return { applied: true, outcomes: [] };
+): Promise<ApplyResult> => {
+  if (persist.length === 0) return { status: ApplyStatus.enum.applied, outcomes: [] };
 
   const outcomes: PersistOutcome[] = [];
   try {
@@ -152,9 +185,10 @@ const applyBatch = async <TTx>(
         else outcomes.push(await applyPersistable(tx, registry, p));
       }
     });
-    return { applied: true, outcomes };
+    return { status: ApplyStatus.enum.applied, outcomes };
   } catch (cause) {
-    if (isRetryable(cause, isTransientContention)) return { applied: false, outcomes: [] };
+    const retry = toRetryStatus(cause, isTransientContention);
+    if (retry) return retry;
     throw cause;
   }
 };
@@ -182,37 +216,61 @@ const publishChangedEntities = <TTx, E>(
   runIsolated(() => publish(entities), ctx.onPublishError);
 };
 
+type RetryBudget = { attemptsLeft: number; pausesLeft: readonly number[] };
+
+type Retry = { budget: RetryBudget; pauseMs?: number };
+
+const initialBudget = <TTx, E>(ctx: EngineContext<TTx, E>): RetryBudget => ({
+  attemptsLeft: MAX_RUN_EFFECTS_ATTEMPTS,
+  pausesLeft: ctx.contentionBackoffMs ?? [],
+});
+
+const planRetry = (
+  isScheduled: boolean,
+  budget: RetryBudget,
+  status: typeof ApplyStatus.enum.conflict | typeof ApplyStatus.enum.contention,
+): Retry | undefined => {
+  if (isScheduled && status === ApplyStatus.enum.contention) {
+    const [pauseMs, ...pausesLeft] = budget.pausesLeft;
+    return pauseMs === undefined ? undefined : { budget: { ...budget, pausesLeft }, pauseMs };
+  }
+  return budget.attemptsLeft <= 1 ? undefined : { budget: { ...budget, attemptsLeft: budget.attemptsLeft - 1 } };
+};
+
+const pause = (ms: number): Promise<void> => new Promise((resolve) => setTimeout(resolve, ms));
+
 const attempt = <T, E, TTx>(
   ctx: EngineContext<TTx, E>,
   registry: ApplierRegistry<TTx>,
   flow: Flow<T, E>,
-  attemptsLeft: number,
+  budget: RetryBudget,
   publish: PublishChange,
 ): ResultAsync<T, E> =>
   flow().andThen(({ persist, response }) =>
-    ResultAsync.fromSafePromise(applyBatch(ctx.runner, ctx.isTransientContention, registry, persist)).andThen(
-      ({ applied, outcomes }) => {
-        if (applied) {
-          publishChangedEntities(ctx, outcomes, publish);
-          return okAsync(resolveResponse(response, outcomes));
-        }
-        if (attemptsLeft <= 1) return errAsync<T, E>(ctx.conflictError());
-        return attempt(ctx, registry, flow, attemptsLeft - 1, publish);
-      },
-    ),
+    ResultAsync.fromSafePromise(
+      applyBatch(ctx.runner, ctx.isTransientContention, registry, persist),
+    ).andThen((result) => {
+      if (result.status === ApplyStatus.enum.applied) {
+        publishChangedEntities(ctx, result.outcomes, publish);
+        return okAsync(resolveResponse(response, result.outcomes));
+      }
+      const retry = planRetry(ctx.contentionBackoffMs !== undefined, budget, result.status);
+      if (!retry) return errAsync<T, E>(ctx.conflictError());
+      const rerun = (): ResultAsync<T, E> => attempt(ctx, registry, flow, retry.budget, publish);
+      return retry.pauseMs === undefined ? rerun() : ResultAsync.fromSafePromise(pause(retry.pauseMs)).andThen(rerun);
+    }),
   );
 
 /**
- * Runs `flow`, applies its `persist` batch atomically via the registry's appliers, and returns its response.
- * A version conflict or transient contention rolls back and re-runs `flow` up to `MAX_RUN_EFFECTS_ATTEMPTS`
- * times, then yields `ctx.conflictError()`. `publish` fires after a commit that applied at least one write, not for empty or all-duplicate batches.
+ * Runs `flow` and applies its batch atomically, retrying as docs/architecture.md § Contention describes, then
+ * `ctx.conflictError()`. `publish` fires only after a commit that wrote.
  */
 export const runEffects = <T, E, TTx>(
   ctx: EngineContext<TTx, E>,
   registry: ApplierRegistry<TTx>,
   flow: Flow<T, E>,
   publish: PublishChange = noopPublish,
-): ResultAsync<T, E> => attempt(ctx, registry, flow, MAX_RUN_EFFECTS_ATTEMPTS, publish);
+): ResultAsync<T, E> => attempt(ctx, registry, flow, initialBudget(ctx), publish);
 
 /** One unit's result: its response, or the error it failed with. */
 export type SequenceOutcome<T, E> = Result<T, E>;
@@ -231,7 +289,7 @@ export const runEffectsSequence = async <I, T, E, TTx>(
 ): Promise<SequenceOutcome<T, E>[]> => {
   const outcomes: SequenceOutcome<T, E>[] = [];
   for (const item of items) {
-    outcomes.push(await attempt(ctx, registry, flowFor(item), MAX_RUN_EFFECTS_ATTEMPTS, publish));
+    outcomes.push(await attempt(ctx, registry, flowFor(item), initialBudget(ctx), publish));
   }
   return outcomes;
 };
