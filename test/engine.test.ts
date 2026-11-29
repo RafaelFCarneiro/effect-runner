@@ -11,9 +11,6 @@ import {
 } from '../src/engine.js';
 import { checkVersion, PersistOp, type Persistable } from '../src/persistable.js';
 
-// The pure decision point of the port seam: `isRetryable` composes the `VersionConflict` sentinel the
-// engine owns with the adapter-supplied `isTransientContention` classifier, with no driver-specific
-// import. This covers just that composition, in isolation.
 describe('isRetryable (the retry decision, decoupled from any concrete adapter)', () => {
   it('retries a VersionConflict regardless of what the adapter classifier says', () => {
     expect(isRetryable(new VersionConflict(), () => false)).toBe(true);

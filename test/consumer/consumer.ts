@@ -1,4 +1,3 @@
-// Compiled against the built dist/ with skipLibCheck off: proves the shipped declarations type-check under zod 4.
 import { z } from 'zod';
 import { PersistOp, raiseConflictWhen, withPersistenceMeta, type EntityApplier, type Persistable } from '../../dist/index.js';
 

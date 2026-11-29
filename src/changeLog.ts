@@ -11,16 +11,15 @@ export type ChangeLogEntry<E> = ChangeLogRecord<E> | ChangeLogSkipped;
 export type NewChangeLogRecord<E> = { event: E; origin: string; createdAt: string };
 
 /**
- * The consumer's storage for cross-process change notifications. `id` strictly increases, is never reused (even
- * after pruning removes the newest records), and records become readable in increasing id order: the relay's cursor
- * would otherwise skip a record.
+ * The consumer's storage for cross-process change notifications; `id` strictly increases, is never reused, and
+ * records become readable in id order.
  */
 export type ChangeLogStore<E> = {
   append: (record: NewChangeLogRecord<E>) => Promise<void>;
   latestId: () => Promise<number>;
   /**
-   * Entries past `afterId` not written by `excludeOrigin`, in id order, up to `limit`. Fewer than `limit` means none
-   * remain: the relay stops draining on a short batch, so a store must not cap its page below `limit`.
+   * Entries past `afterId` not written by `excludeOrigin`, in id order, up to `limit`; a short batch means drained,
+   * so a store must not cap its page below `limit`.
    */
   readAfter: (afterId: number, excludeOrigin: string, limit: number) => Promise<readonly ChangeLogEntry<E>[]>;
   /** Deletes records created before the ISO instant. */

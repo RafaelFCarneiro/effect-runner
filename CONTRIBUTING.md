@@ -17,6 +17,10 @@ here. Do not weaken or bypass the `no-restricted-imports` rule in `eslint.config
 Use [Conventional Commits](https://www.conventionalcommits.org/) and open a PR from a branch; don't push to
 `main`.
 
+The review loop, the release steps and the roles are in [docs/process/workflow.md](docs/process/workflow.md).
+
+The review loop, the release steps and the roles are in [docs/process/workflow.md](docs/process/workflow.md).
+
 ## Conventions
 
 The full rules, with examples, live in two documents — read both before writing code:

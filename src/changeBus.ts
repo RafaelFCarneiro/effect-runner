@@ -12,12 +12,11 @@ export type ChangeBusOptions = {
   onError?: (cause: unknown) => void;
 };
 
-/** A plain `Set` keeps the package runtime-agnostic: no `node:events`, no listener cap, no dependencies. */
+/** An in-process bus: a throwing or rejecting listener goes to `onError`, never to `publish`'s caller. */
 export const createChangeBus = <E = readonly string[]>({ onError }: ChangeBusOptions = {}): ChangeBus<E> => {
   const listeners = new Set<(event: E) => void>();
 
   return {
-    // Snapshot so (un)subscribing from inside a listener never alters the in-flight round.
     publish: (event) => [...listeners].forEach((listener) => runIsolated(() => listener(event), onError)),
     subscribe: (listener) => {
       listeners.add(listener);

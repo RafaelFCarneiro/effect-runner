@@ -17,11 +17,8 @@ export const withPersistenceMeta = <T extends z.ZodRawShape>(model: z.ZodObject<
   model.extend(PersistenceMeta.shape);
 
 /**
- * A write intent handed from the core to the shell. Generic over the consumer's entity tag and model.
- * `insert` carries no `version` (a new row starts at `INITIAL_VERSION`); `idempotencyKey` is optional dedup
- * metadata, not a model field. `update` carries the full end-state, where `model.version` is the version read
- * (the applier writes `version + 1` guarded on it); `delete` carries the id and version read. `check` asserts a
- * row is still at the version read, without writing it.
+ * A write intent from the core to the shell: `update`, `delete` and `check` carry the version read, `insert` none.
+ * `idempotencyKey` is optional dedup metadata on `insert`, not a model field.
  */
 export type Persistable<Tag extends string = string, Model = unknown> =
   | { op: typeof PersistOp.enum.insert; entity: Tag; model: Model; idempotencyKey?: string }

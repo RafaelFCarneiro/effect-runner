@@ -29,9 +29,15 @@ Run a single test file: `npx vitest run test/engine.test.ts`
 npm run lint && npm run typecheck && npm run test && npm run build
 ```
 
-Before pushing, read your own diff (`git diff origin/main...HEAD`) and check it against the non-negotiables below
-and against `docs/code-quality.md` / `docs/code-style.md` (read the files themselves, not this summary).
-State the result in the PR description. Review is the backstop, not the gate.
+Then, in order:
+
+1. **Self-review pass.** Read your own diff (`git diff origin/main...HEAD`) against the non-negotiables below and
+   against `docs/code-quality.md` / `docs/code-style.md` (read the files themselves, not this summary).
+2. **`/engine-review`** after a green gate, for a feature-sized change: a `src/index.ts` export added or changed, a
+   change to engine semantics, an ADR added or revised, or about five or more files. Fix what it finds, then re-run the gate.
+3. **End with a list of deviations and known limits**, and state the self-review result in the PR description.
+
+Review is the backstop, not the gate.
 
 ## Non-negotiables
 
@@ -75,6 +81,7 @@ State the result in the PR description. Review is the backstop, not the gate.
 - `docs/functional-core-imperative-shell.md` — the principle the engine implements. Agnostic: **no** project
   nouns, library names, ADR references, or status tracking belong in it.
 - `docs/adr/` — decisions with rationale; never contradict an accepted ADR without writing a new one.
+- `docs/process/workflow.md` — roles, the development loop, the release steps, and when to stop.
 - `CONTRIBUTING.md` — conventions for human contributors; consistent with this file.
 
 ## Keep docs and source consumer-free
@@ -88,7 +95,14 @@ Never mention the originating application's domain (its entities, tools, storage
 
 - Commit messages follow Conventional Commits: `type(scope): description` (`feat`, `fix`, `docs`, `refactor`,
   `test`, `chore`, `ci`). Use `!` or a `BREAKING CHANGE:` footer for incompatible changes.
-- Releases are automated from CI (`.github/workflows/release.yml`); don't bump versions or publish by hand.
+- The squash title's type sets what ships: `feat` is a minor, `fix` a patch, `!` or a `BREAKING CHANGE:` footer a major;
+  `docs`, `test`, `refactor`, `chore` and `ci` ship nothing on their own.
+- Release steps (full sequence in `docs/process/workflow.md`):
+  1. A separate `chore: release X.Y.Z` PR bumps `package.json` and `package-lock.json`.
+  2. After it merges, the maintainer publishes a GitHub Release tagged `vX.Y.Z`, matching `package.json`.
+  3. `.github/workflows/release.yml` runs the gate and stages the version on npm.
+  4. The maintainer approves the staged version on npmjs.com; the consumer then bumps its dependency.
+- An implementer never tags, releases or approves, and never bumps a version outside the release PR.
 
 ## Git workflow (branch + PR only)
 
@@ -102,8 +116,10 @@ Never mention the originating application's domain (its entities, tools, storage
 
 ## Pull request comments
 
-When addressing review feedback, reply to every open review comment after the work is done, referencing the commit
-SHA that resolves it. Use `gh api graphql` with `addPullRequestReviewThreadReply` (the REST replies endpoint is
+When addressing review feedback, triage first: run the comments through the `engine-review-triage` agent, which
+classifies each as valid, already covered or out of scope and drafts the replies. Fix only the valid ones. Then reply
+to every open review comment after the work is done, referencing the commit SHA that resolves it (for a thread not
+fixed, the reason and the SHA of the round's head commit). Use `gh api graphql` with `addPullRequestReviewThreadReply` (the REST replies endpoint is
 unreliable). Do this without waiting to be asked.
 
 ## Tech debt
