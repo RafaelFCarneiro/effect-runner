@@ -11,7 +11,6 @@ const defer = (): Deferred => {
   return { promise, release };
 };
 
-// A runner that only opens and closes a unit of work, recording the order of enters and exits.
 const makeRecordingRunner = () => {
   const events: string[] = [];
   const runner: TransactionRunner<string> = {

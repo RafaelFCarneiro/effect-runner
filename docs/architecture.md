@@ -104,13 +104,13 @@ passes through, because it writes nothing.
 pause (a timer, outside any transaction, the event loop free) before the flow re-runs, and the schedule's length
 bounds those retries. Spending either budget surfaces `ctx.conflictError()`; a conflict never consumes a pause and a
 pause never consumes a conflict attempt, so a flow that alternates gets both budgets in full. Without the option
-both causes share the immediate attempts, as before.
+both causes share the immediate attempts, as before; an empty schedule means no contention retries.
 
 `serializeTransactions` complements the schedule. With a synchronous driver, waiting for a lock inside the driver
 blocks the event loop, and a lock held by another transaction of the same process cannot be released meanwhile.
 Serializing the runner keeps one write in flight per process, so the only locks left to wait for belong to other
 processes, and the schedule waits for those without blocking ([ADR 0004](adr/0004-serialized-transactions-and-contention-backoff.md)).
-Reads that do not go through the runner are not queued. A transaction must never start another through the same
+A run that rejects or throws frees its place and rejects only to its own caller. Reads that do not go through the runner are not queued. A transaction must never start another through the same
 serialized runner: the inner one would queue behind the outer one forever.
 
 **Idempotency.** An `insert` may carry `idempotencyKey`. The applier writes it to a fixed key column and, on a

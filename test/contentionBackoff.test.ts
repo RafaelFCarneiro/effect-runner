@@ -17,8 +17,7 @@ const SCHEDULE = [FIRST_PAUSE_MS, SECOND_PAUSE_MS] as const;
 
 type Step = 'busy' | 'conflict' | 'ok';
 
-// Each transaction consumes one scripted step; past the script's end it keeps repeating the last one.
-const makeHarness = (script: readonly Step[], contentionBackoffMs?: readonly number[]) => {
+const makeScriptedHarness = (script: readonly Step[], contentionBackoffMs?: readonly number[]) => {
   const remaining = [...script];
   const nextStep = (): Step => (remaining.length > 1 ? remaining.shift()! : remaining[0]!);
   const ctx: EngineContext<null, string> = {
@@ -55,7 +54,7 @@ afterEach(() => {
 
 describe('contention backoff', () => {
   it('re-runs the flow only after each pause, and succeeds once contention clears', async () => {
-    const { ctx, registry, flow } = makeHarness(['busy', 'busy', 'ok'], SCHEDULE);
+    const { ctx, registry, flow } = makeScriptedHarness(['busy', 'busy', 'ok'], SCHEDULE);
 
     const result = runEffects(ctx, registry, flow);
     await vi.advanceTimersByTimeAsync(0);
@@ -75,7 +74,7 @@ describe('contention backoff', () => {
   });
 
   it('yields conflictError once the schedule is spent', async () => {
-    const { ctx, registry, flow } = makeHarness(['busy'], SCHEDULE);
+    const { ctx, registry, flow } = makeScriptedHarness(['busy'], SCHEDULE);
 
     const result = runEffects(ctx, registry, flow);
     await vi.advanceTimersByTimeAsync(FIRST_PAUSE_MS + SECOND_PAUSE_MS);
@@ -86,7 +85,7 @@ describe('contention backoff', () => {
   });
 
   it('yields conflictError at once for an empty schedule', async () => {
-    const { ctx, registry, flow } = makeHarness(['busy'], []);
+    const { ctx, registry, flow } = makeScriptedHarness(['busy'], []);
 
     const result = await runEffects(ctx, registry, flow);
 
@@ -95,7 +94,7 @@ describe('contention backoff', () => {
   });
 
   it('retries contention immediately within MAX_RUN_EFFECTS_ATTEMPTS when no schedule is given', async () => {
-    const { ctx, registry, flow } = makeHarness(['busy']);
+    const { ctx, registry, flow } = makeScriptedHarness(['busy']);
 
     const result = await runEffects(ctx, registry, flow);
 
@@ -105,7 +104,7 @@ describe('contention backoff', () => {
   });
 
   it('retries a version conflict immediately, without a pause or touching the schedule', async () => {
-    const { ctx, registry, flow } = makeHarness(['conflict', 'conflict', 'ok'], SCHEDULE);
+    const { ctx, registry, flow } = makeScriptedHarness(['conflict', 'conflict', 'ok'], SCHEDULE);
 
     const result = await runEffects(ctx, registry, flow);
 
@@ -115,7 +114,7 @@ describe('contention backoff', () => {
   });
 
   it('yields conflictError after MAX_RUN_EFFECTS_ATTEMPTS version conflicts, leaving the schedule unspent', async () => {
-    const { ctx, registry, flow } = makeHarness(['conflict'], SCHEDULE);
+    const { ctx, registry, flow } = makeScriptedHarness(['conflict'], SCHEDULE);
 
     const result = await runEffects(ctx, registry, flow);
 
@@ -125,7 +124,7 @@ describe('contention backoff', () => {
   });
 
   it('keeps both budgets when causes alternate', async () => {
-    const { ctx, registry, flow } = makeHarness(['conflict', 'busy', 'conflict', 'ok'], [FIRST_PAUSE_MS]);
+    const { ctx, registry, flow } = makeScriptedHarness(['conflict', 'busy', 'conflict', 'ok'], [FIRST_PAUSE_MS]);
 
     const result = runEffects(ctx, registry, flow);
     await vi.advanceTimersByTimeAsync(FIRST_PAUSE_MS);
@@ -135,7 +134,7 @@ describe('contention backoff', () => {
   });
 
   it('spends the conflict budget on conflicts only, not on the pauses taken before them', async () => {
-    const { ctx, registry, flow } = makeHarness(['busy', 'busy', 'conflict', 'conflict', 'conflict'], SCHEDULE);
+    const { ctx, registry, flow } = makeScriptedHarness(['busy', 'busy', 'conflict', 'conflict', 'conflict'], SCHEDULE);
 
     const result = runEffects(ctx, registry, flow);
     await vi.advanceTimersByTimeAsync(FIRST_PAUSE_MS + SECOND_PAUSE_MS);
@@ -145,7 +144,7 @@ describe('contention backoff', () => {
   });
 
   it('applies the same semantics to each unit of runEffectsSequence', async () => {
-    const { ctx, registry, flow } = makeHarness(['busy', 'ok', 'busy'], [FIRST_PAUSE_MS]);
+    const { ctx, registry, flow } = makeScriptedHarness(['busy', 'ok', 'busy'], [FIRST_PAUSE_MS]);
 
     const results = runEffectsSequence(ctx, registry, [1, 2], () => flow);
     await vi.advanceTimersByTimeAsync(0);
@@ -158,7 +157,7 @@ describe('contention backoff', () => {
   });
 
   it('keeps the old behavior in runEffectsSequence without a schedule', async () => {
-    const { ctx, registry, flow } = makeHarness(['busy']);
+    const { ctx, registry, flow } = makeScriptedHarness(['busy']);
 
     const results = await runEffectsSequence(ctx, registry, [1], () => flow);
 

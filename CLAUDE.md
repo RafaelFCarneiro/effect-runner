@@ -63,8 +63,9 @@ State the result in the PR description. Review is the backstop, not the gate.
 10. **Docs in the same change.** Structural or contract changes update `docs/architecture.md`; a new decision
     gets an ADR in `docs/adr/`. Keep `README.md` examples accurate to the real signatures.
 11. **Code style:** TypeScript strict; relative imports end in `.js`; static imports at the top.
-12. **Comments are terse and say *why*, never *what*.** One or two lines is the norm; no restating types or the
-    next line, no history, no ADR/phase/ticket numbers. Longer rationale goes in `docs/architecture.md` or an ADR.
+12. **Comments stay only when a name, a declarative structure or a test cannot carry the reason; prefer a test.** No
+    history, no ADR/phase/ticket numbers. A public export may carry a JSDoc of at most two lines stating its
+    contract for callers; the rationale lives in `docs/architecture.md` or an ADR.
 
 ## Documentation map (read before generating)
 
