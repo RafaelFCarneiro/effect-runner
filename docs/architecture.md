@@ -54,7 +54,9 @@ of the `PersistOutcome[]`, called once the batch has committed. A flow that need
 What an integrator implements:
 
 - **`TransactionRunner<TTx>`** — `runInTransaction(work: (tx: TTx) => Promise<T>): Promise<T>`. Opens a unit of
-  work, commits on success, rolls back when `work` throws.
+  work, commits on success, rolls back when `work` throws. `serializeTransactions(runner)` is the generic decorator
+  that makes a runner run one transaction at a time, in arrival order, through an asynchronous queue (see
+  [Contention](#contention)).
 - **`EntityApplier<TTx>`** — per entity, `insert(tx, model, idempotencyKey?)`, `update(tx, model)`,
   `delete(tx, id, version)`, each returning `{ applied, read? }`, plus an optional read-only
   `check(tx, id, version)` (required only for entities a flow checks). Appliers do the mechanical write over `tx`
@@ -67,7 +69,7 @@ What an integrator implements:
   work.
 - **`IsTransientContention`** — `(cause: unknown) => boolean`: classifies a driver error as retryable physical
   contention (e.g. a busy lock) as opposed to a genuine failure.
-- **`EngineContext<TTx, E>`** — `{ runner, isTransientContention, conflictError, onPublishError? }`. `conflictError: () => E` is
+- **`EngineContext<TTx, E>`** — `{ runner, isTransientContention, conflictError, contentionBackoffMs?, onPublishError? }`. `conflictError: () => E` is
   the injected factory that maps retry exhaustion into the consumer's own error type, so the engine owns no
   error taxonomy.
 - **`PublishChange`** — optional post-commit hook `(entities: readonly string[]) => void`, defaulting to a
@@ -96,13 +98,27 @@ failure the adapter's `IsConflict` predicate matches becomes a `VersionConflict`
 and rethrows anything else untouched. A unique race hits inserts and updates, an FK race mostly deletes. Only `check`
 passes through, because it writes nothing.
 
+**Contention.** Two causes retry, each with its own budget. A `VersionConflict` re-runs the flow at once, up to
+`MAX_RUN_EFFECTS_ATTEMPTS` attempts in total. Transient contention behaves the same unless the context sets
+`contentionBackoffMs`, a schedule of pauses in milliseconds: then each contention failure waits the schedule's next
+pause (a timer, outside any transaction, the event loop free) before the flow re-runs, and the schedule's length
+bounds those retries. Spending either budget surfaces `ctx.conflictError()`; a conflict never consumes a pause and a
+pause never consumes a conflict attempt, so a flow that alternates gets both budgets in full. Without the option
+both causes share the immediate attempts, as before.
+
+`serializeTransactions` complements the schedule. With a synchronous driver, waiting for a lock inside the driver
+blocks the event loop, and a lock held by another transaction of the same process cannot be released meanwhile.
+Serializing the runner keeps one write in flight per process, so the only locks left to wait for belong to other
+processes, and the schedule waits for those without blocking ([ADR 0004](adr/0004-serialized-transactions-and-contention-backoff.md)).
+Reads that do not go through the runner are not queued.
+
 **Idempotency.** An `insert` may carry `idempotencyKey`. The applier writes it to a fixed key column and, on a
 duplicate key, skips the write and returns `applied: false` with `read` reflecting the existing row. Inserts are
 never retried for being duplicates; the flow's response function can observe `applied: false` and report
 `created: false`.
 
 **Independent units.** `runEffectsSequence(ctx, registry, items, flowFor, publish?)` applies items in order, each
-through its own transaction and its own bounded retry — identical semantics to `runEffects` by construction.
+through its own transaction and its own bounded retry (conflict attempts and contention pauses alike) — identical semantics to `runEffects` by construction.
 `flowFor(item)` is invoked only once earlier items have committed or failed, so unit *i+1* sees unit *i*'s
 writes. A unit's domain error or retry exhaustion is recorded as an `Err` and the loop continues (partial
 success); only an unexpected failure throws. It returns a neverthrow `Result<T, E>` per item.

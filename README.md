@@ -58,7 +58,7 @@ contention), otherwise two transactions can still check each other's rows and bo
 ## The adapter port (what you implement for your DB)
 
 `runEffects` is generic over an opaque transaction handle `TTx` and your error type `E`. It takes an
-`EngineContext` (`runner`, `isTransientContention`, `conflictError`), an `ApplierRegistry`, and the flow:
+`EngineContext` (`runner`, `isTransientContention`, `conflictError`, optional `contentionBackoffMs`), an `ApplierRegistry`, and the flow:
 
 - **`TransactionRunner<TTx>`** (`ctx.runner`) — `runInTransaction(work: (tx) => Promise<T>): Promise<T>`; opens a unit of work,
   commits on success, rolls back on throw.
@@ -75,6 +75,7 @@ contention), otherwise two transactions can still check each other's rows and bo
   const asConflict = raiseConflictWhen(R.anyPass([isUniqueViolation, isForeignKeyViolation]));
   const registry: ApplierRegistry<Tx> = { tag: asConflict(tagApplier), entry: asConflict(entryApplier) };
   ```
+- **`serializeTransactions(runner)`** — decorates a runner so its transactions run one at a time, in arrival order.
 - **`IsTransientContention`** (`ctx.isTransientContention`) — `(cause) => boolean`; tells the engine which driver errors are retryable
   transient contention (e.g. a busy lock).
 - **`conflictError`** — a factory on `ctx` so the engine maps an exhausted retry into *your* error type `E` — the engine owns no
@@ -93,6 +94,27 @@ const ctx = {
 const result = await runEffects(ctx, registry, () => createThing(input));
 // result: Result<T, E>; optional 4th argument `publish(entities)` fires after each commit that applied at least one write
 ```
+
+### Serialized writes and contention backoff
+
+A single-writer store gains nothing from concurrent transactions, and waiting for a lock
+inside a synchronous driver blocks the event loop. Wrap the runner so transactions queue up, and give the context a
+schedule so contention retries pause asynchronously instead:
+
+```ts
+import { runEffects, serializeTransactions } from '@rfc0/effect-runner';
+
+const ctx = {
+  runner: serializeTransactions(runner), // one transaction at a time, in arrival order
+  isTransientContention,
+  conflictError: () => myConflict(),
+  contentionBackoffMs: [50, 150, 400, 1_000], // one pause per contention retry; spent → conflictError
+};
+```
+
+Each contention failure waits the next pause (outside any transaction, event loop free) and re-runs the flow. A
+`VersionConflict` still retries at once, within `MAX_RUN_EFFECTS_ATTEMPTS`, and the two budgets are separate. Without
+`contentionBackoffMs` both causes retry immediately, as before. See [ADR 0004](docs/adr/0004-serialized-transactions-and-contention-backoff.md).
 
 ### Change notification
 
@@ -179,6 +201,7 @@ Delivery across processes is at-most-once and best-effort. See [Across processes
 - [ADR 0001](docs/adr/0001-extracted-from-an-application.md) — why it exists and what counts as the public API
 - [ADR 0002](docs/adr/0002-change-bus.md) — the change bus and post-commit failure isolation
 - [ADR 0003](docs/adr/0003-relayed-change-bus.md) — the store-backed change bus across processes
+- [ADR 0004](docs/adr/0004-serialized-transactions-and-contention-backoff.md) — serialized transactions and asynchronous contention backoff
 
 ## Why
 

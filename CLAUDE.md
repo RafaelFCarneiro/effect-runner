@@ -42,7 +42,7 @@ State the result in the PR description. Review is the backstop, not the gate.
 2. **The adapter port is the public API.** Every export of `src/index.ts` is semver-governed — the data contract
    (`Persistable`, `PersistOutcome`, `FlowOutcome`, `PersistOp`, `PersistenceMeta`/`withPersistenceMeta`,
    `INITIAL_VERSION`), the port (`TransactionRunner`, `EntityApplier`, `ApplierRegistry`, `ReadBack`,
-   `IsTransientContention`, `IsConflict`, `raiseConflictWhen`, `EngineContext`, `PublishChange`,
+   `IsTransientContention`, `IsConflict`, `raiseConflictWhen`, `serializeTransactions`, `EngineContext`, `PublishChange`,
    `VersionConflict`), the change bus (`ChangeBus`, `ChangeBusOptions`, `createChangeBus`), the cross-process bus
    (`ChangeLogStore`, `createRelayedChangeBus`, `startChangeRelay`, `planRelayBatch`, `pruneCutoff`, `shouldRead`, and
    their types), and the entry points/helpers (`runEffects`, `runEffectsSequence`, `SequenceOutcome`, `isRetryable`,
