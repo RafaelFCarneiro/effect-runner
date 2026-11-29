@@ -35,6 +35,8 @@ is real and must resolve without freezing either one.
 ## Consequences
 
 - Additive: a new export and an optional field, so semver-minor.
+- The driver must be configured to fail at once on a held lock (no lock timeout). The pause starts only after the
+  driver rejects, so a driver that blocks while waiting still freezes the process on every attempt.
 - With the runner serialized and the driver told never to wait for a lock, the only contention left is with other
   processes, and the schedule waits for it without blocking anyone.
 - Only transactions that go through the decorated runner are queued. A write that bypasses it would fail at once on a

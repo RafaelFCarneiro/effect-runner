@@ -112,6 +112,9 @@ const ctx = {
 };
 ```
 
+Configure your driver to fail at once on a held lock (no lock timeout): the pause starts only after the driver
+rejects, so a driver that blocks while waiting for a lock still freezes the event loop on every attempt.
+
 Each contention failure waits the next pause (outside any transaction, event loop free) and re-runs the flow. A
 `VersionConflict` still retries at once, within `MAX_RUN_EFFECTS_ATTEMPTS`, and the two budgets are separate. Without
 `contentionBackoffMs` both causes retry immediately, as before. See [ADR 0004](docs/adr/0004-serialized-transactions-and-contention-backoff.md).
