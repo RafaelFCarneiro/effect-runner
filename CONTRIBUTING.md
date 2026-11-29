@@ -7,7 +7,7 @@ Thanks for helping. The engine is small on purpose; these conventions keep it th
 Everything below must be green before a PR:
 
 ```bash
-npm run lint && npm run typecheck && npm run test && npm run build
+npm run lint && npm run typecheck && npm run test && npm run build && npm run check:consumer
 ```
 
 **The driver-free lint rule is non-negotiable.** `src/` must never import a database driver (`drizzle-orm`,

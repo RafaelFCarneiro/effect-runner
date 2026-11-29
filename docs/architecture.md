@@ -96,7 +96,9 @@ same retry for its own non-version conflict (e.g. a unique/FK race). `raiseConfl
 generic decorator for that: it wraps an applier's `insert` (forwarding `idempotencyKey`), `update` and `delete` so a
 failure the adapter's `IsConflict` predicate matches becomes a `VersionConflict` (the driver error kept as its `cause`),
 and rethrows anything else untouched. A unique race hits inserts and updates, an FK race mostly deletes. Only `check`
-passes through, because it writes nothing. It is built once and applied to many appliers, never piped, so it is curried rather than purried. It forwards member by member, because a spread would drop a class-based applier's prototype methods.
+passes through, because it writes nothing. It is built once and applied to many appliers, never piped, so it is curried
+rather than purried. It forwards member by member, because a spread would drop a class-based applier's prototype
+methods.
 
 **Contention.** Two causes retry, each with its own budget. A `VersionConflict` re-runs the flow at once, up to
 `MAX_RUN_EFFECTS_ATTEMPTS` attempts in total. Transient contention behaves the same unless the context sets
@@ -211,15 +213,15 @@ store must not cap its page below `limit`.
   resolves to `{ stop }` (rejecting with a `RangeError` for a non-positive-integer `batchLimit`, a `pollMs` or `pruneEveryMs` that is not a positive integer within the timer range, or a negative, non-finite or too short `retentionMs`: it must be at least twice `pollMs`) once its cursor (`latestId()`) is set: nothing before it is replayed. Each tick reads the
   change token when the store has one and reads records only when it changed (no token: every tick), excluding its own
   origin. Decoded events go to `publishLocal` (so they are never re-appended), skipped records go to `onError`, and the
-  cursor passes both. The token is recorded only after a batch was handled, so a failed read is retried on the next tick; a full batch leaves
-  it unrecorded so the next tick drains the rest. Ticks and prunes
-  never overlap themselves; a failing one is reported and the next still runs. `stop()` clears the timers and awaits
-  the work in flight. Timers are unref'd only where the runtime offers `unref`.
+  cursor passes both. The token is recorded only after a batch was handled, so a failed read is retried on the next
+  tick; a full batch leaves it unrecorded so the next tick drains the rest. Ticks and prunes never overlap themselves;
+  a failing one is reported and the next still runs.
+  `stop()` clears the timers and awaits the work in flight. Timers are unref'd only where the runtime offers `unref`.
 - The decisions are pure and exported: `planRelayBatch`, `pruneCutoff`, `shouldRead`.
 - Options are validated before the store or a timer is touched, each rule closing a failure: a zero or fractional
   `batchLimit` stalls delivery, a negative `retentionMs` deletes fresh records, a delay past the timer range makes the
-  timer fire at once, `retentionMs` is capped so `now − retentionMs` stays a valid `Date`, and the two-poll minimum keeps
-  a slow tick from missing a record before it is read.
+  timer fire at once, `retentionMs` is capped so `now − retentionMs` stays a valid `Date`, and the two-poll minimum
+  keeps a slow tick from missing a record before it is read.
 
 Guarantees: delivery across processes is at-most-once and best-effort, like the local bus. A lost append or a pruned
 record costs one missed notification, and latency is about one `pollMs`; same-process delivery stays immediate. There
@@ -305,5 +307,6 @@ Every export of `src/index.ts` — the data contract, the adapter port, and the 
 package's public API and semver-governed. See
 [ADR 0001](adr/0001-extracted-from-an-application.md).
 
-CI runs `npm run check:consumer`, which compiles `test/consumer/` against the built `dist/` with `skipLibCheck` off, proving the
-shipped declarations type-check under zod 4. A new export belongs in that file and in `test/publicApi.test.ts`.
+CI runs `npm run check:consumer`, which compiles `test/consumer/` against the built `dist/` with `skipLibCheck` off,
+proving the shipped declarations type-check under zod 4. A new export belongs in that file and in
+`test/publicApi.test.ts`, which pins the export list.

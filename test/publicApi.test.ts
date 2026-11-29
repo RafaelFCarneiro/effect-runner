@@ -18,6 +18,29 @@ describe('public API', () => {
     expect(api.serializeTransactions).toBeTypeOf('function');
   });
 
+  it('pins the runtime export list', () => {
+    expect(Object.keys(api).sort()).toEqual([
+      'INITIAL_VERSION',
+      'MAX_RUN_EFFECTS_ATTEMPTS',
+      'PersistOp',
+      'PersistenceMeta',
+      'VersionConflict',
+      'checkVersion',
+      'createChangeBus',
+      'createRelayedChangeBus',
+      'isRetryable',
+      'planRelayBatch',
+      'pruneCutoff',
+      'raiseConflictWhen',
+      'runEffects',
+      'runEffectsSequence',
+      'serializeTransactions',
+      'shouldRead',
+      'startChangeRelay',
+      'withPersistenceMeta',
+    ]);
+  });
+
   it('keeps the unread-token marker internal', () => {
     expect(Object.keys(api)).not.toContain('UNREAD_TOKEN');
   });

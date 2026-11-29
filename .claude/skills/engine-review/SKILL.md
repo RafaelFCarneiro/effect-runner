@@ -1,6 +1,6 @@
 ---
 name: engine-review
-description: Review the current branch of @rfc0/effect-runner before it goes to a PR. Runs branch hygiene, the four verifier agents in parallel, triages PR comments when there are any, makes its own fit check, and returns one review prompt and one fix prompt ending with the repo's gate. Read-only: it never edits the code.
+description: Review the current branch of @rfc0/effect-runner before it goes to a PR. Runs branch hygiene, the four verifier agents in parallel, triages PR comments when there are any, makes its own fit check, and returns one review and one fix prompt ending with the repo's gate. Read-only: it never edits the code.
 ---
 
 # engine-review
@@ -16,8 +16,7 @@ Stop and report at the first failure; do not review a branch that is not reviewa
 - `git fetch origin main`, then confirm the branch is not `main` and the working tree is clean.
 - `git merge-base --is-ancestor origin/main HEAD` holds, or say the branch is behind and by how much.
 - `git diff --stat origin/main...HEAD`: note the files changed and whether any is outside the task's stated scope.
-- Run the gate, `npm run lint && npm run typecheck && npm run test && npm run build`, and add
-  `npm run check:consumer` when the diff touches an export (CI runs it). A red gate ends the review: report it.
+- Run the gate, `npm run lint && npm run typecheck && npm run test && npm run build && npm run check:consumer`. A red gate ends the review: report it.
 - Note the PR number if one exists (`gh pr view --json number` or the user's message).
 
 ## 2. The four reviewers, in parallel
@@ -29,9 +28,9 @@ Launch these four agents in **one** message so they run concurrently, each told 
 - `engine-test-reviewer`
 - `engine-docs-reviewer`
 
-**Docs-only deviation.** If every changed file is Markdown and none is under `src/` or `test/`, run only
+**Docs-only deviation.** If every changed file is Markdown and none is under `src/`, `test/`, `.claude/` or `.github/`, run only
 `engine-docs-reviewer` and `engine-quality-reviewer`, and name this as a deviation in the output ("docs-only diff: API
-and test reviewers skipped"). Anything else, including a change to a `.claude/` agent or to `.github/`, runs all four.
+and test reviewers skipped").
 
 Each returns `file:line — issue — fix` under blocking and should change. Do not rerun one to get a different answer.
 
@@ -55,22 +54,28 @@ The reviewers are narrow; you look at the whole.
 
 Write exactly these sections, in this order:
 
-1. **Verdict**: one line: ready, or not ready, with the blocking count.
-2. **Deviations**: any (docs-only subset, a reviewer that failed, a finding you dropped and why). `none` if none.
-3. **Blocking**, then **Should change**: merged findings as `file:line — issue — fix`, tagged with the reviewer(s).
-4. **Triage**: the triage block if it ran, else omit.
-5. **Review prompt**: a self-contained prompt for the deep reviewer (Opus): the branch and base, what the change is
-   for, the findings that stand, and the areas the verifiers cannot judge (design fit, naming, whether the semantics
-   are right). It asks for findings as `file:line — issue — fix`, blocking before should change.
-6. **Fix prompt**: a self-contained prompt for the implementer: each blocking item first, then should-change items
+1. **Fit with the goal**: a table, asked → status (done, partial, missing, extra), one row per thing the task asked.
+   Name any deviation here (a reviewer skipped under the docs-only rule, a reviewer that failed, a finding you dropped
+   and why).
+2. **What's right**: what the change gets right, briefly; no praise for its own sake.
+3. **Should change**: blocking first, then the rest, each as `file:line — issue — fix`, tagged with the reviewer(s).
+   When triage ran, its valid threads go here with their drafted replies; already-covered and out-of-scope threads go
+   under Nits with theirs.
+4. **Nits**: minor points that need no fix round.
+5. **Comments**: a keep/remove table for every comment or JSDoc the diff adds or changes, applying non-negotiable 12
+   (a comment stays only when a name, a structure or a test cannot carry the reason).
+6. **Fix prompt**: a self-contained prompt for the implementer: each blocking item first, then the should-change items
    worth doing, each with its `file:line` and fix; "fix only these, change nothing else"; for PR comments, fix only the
    valid threads and reply to every thread with the SHA. It **ends with the gate**:
 
 ```bash
-npm run lint && npm run typecheck && npm run test && npm run build
+npm run lint && npm run typecheck && npm run test && npm run build && npm run check:consumer
 ```
 
-If there is nothing blocking and nothing worth changing, say so in the verdict and omit the fix prompt.
+7. **Merge**: the squash title (its type says patch, minor or major, or nothing shipped) and whether a
+   `chore: release` PR follows.
+
+If there is nothing to change, say so under Should change and omit the fix prompt.
 
 ## Rules
 

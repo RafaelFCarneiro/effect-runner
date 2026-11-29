@@ -23,6 +23,7 @@ npm run lint        # eslint src test — includes the driver-free import ban (p
 npm run typecheck   # tsc --noEmit
 npm run test        # vitest run (tests live under test/, not colocated)
 npm run build       # tsc -p tsconfig.build.json → dist/
+npm run check:consumer  # compiles test/consumer/ against dist/, so run it after build
 ```
 
 Run a single test file: `npx vitest run test/engine.test.ts`
@@ -30,7 +31,7 @@ Run a single test file: `npx vitest run test/engine.test.ts`
 ## Definition of Done (verify before EVERY push)
 
 ```bash
-npm run lint && npm run typecheck && npm run test && npm run build
+npm run lint && npm run typecheck && npm run test && npm run build && npm run check:consumer
 ```
 
 Then, in order:
@@ -39,7 +40,7 @@ Then, in order:
    against `docs/code-quality.md` / `docs/code-style.md` (read the files themselves, not this summary).
 2. **`/engine-review`** after a green gate, for a feature-sized change: a `src/index.ts` export added or changed, a
    change to engine semantics, an ADR added or revised, or about five or more files. Fix what it finds, then re-run the gate.
-3. **End with a list of deviations and known limits**, and state the self-review result in the PR description.
+3. **End with a list of deviations and known limits**, and give the self-review result to the maintainer for the PR description.
 
 Review is the backstop, not the gate.
 
@@ -49,14 +50,8 @@ Review is the backstop, not the gate.
    `better-sqlite3`, `mysql2`, …) and never names a consumer's entities, error types, or infrastructure. This is
    lint-enforced in `eslint.config.js`; never weaken or bypass it. Allowed runtime deps: `zod`, `neverthrow`,
    `remeda`.
-2. **The adapter port is the public API.** Every export of `src/index.ts` is semver-governed — the data contract
-   (`Persistable`, `PersistOutcome`, `FlowOutcome`, `PersistOp`, `PersistenceMeta`/`withPersistenceMeta`,
-   `INITIAL_VERSION`, `checkVersion`), the port (`TransactionRunner`, `EntityApplier`, `ApplierRegistry`, `ReadBack`,
-   `IsTransientContention`, `IsConflict`, `raiseConflictWhen`, `serializeTransactions`, `EngineContext`, `PublishChange`,
-   `VersionConflict`), the change bus (`ChangeBus`, `ChangeBusOptions`, `createChangeBus`), the cross-process bus
-   (`ChangeLogStore`, `createRelayedChangeBus`, `startChangeRelay`, `planRelayBatch`, `pruneCutoff`, `shouldRead`, and
-   their types), and the entry points/helpers (`runEffects`, `runEffectsSequence`, `SequenceOutcome`, `isRetryable`,
-   `MAX_RUN_EFFECTS_ATTEMPTS`). A breaking change is a major bump — flag it explicitly and never make one casually (ADR 0001).
+2. **The adapter port is the public API.** Every export of `src/index.ts` is semver-governed; `test/publicApi.test.ts` pins the list. A breaking change is a
+   major bump — flag it explicitly and never make one casually (ADR 0001).
 3. **The engine owns no error taxonomy.** Retry exhaustion is mapped through the injected `conflictError`
    factory; never introduce a concrete error type the consumer must adopt.
 4. **Constants over literals.** No bare string/number where a zod `.enum.*` or named constant exists
@@ -115,7 +110,7 @@ Never mention the originating application's domain (its entities, tools, storage
 1. Branch off the latest `main`: `git checkout main && git pull && git checkout -b type/short-description`
    (e.g. `docs/engine-docs`, `fix/retry-exhaustion`).
 2. Commit on the branch (Conventional Commits), `git push -u origin <branch>`.
-3. Open a PR targeting `main`; CI must pass and it must be reviewed before merge.
+3. Push the branch; the maintainer opens the PR (docs/process/workflow.md).
 4. After merge, pull `main` before starting the next branch.
 
 ## Pull request comments
@@ -123,8 +118,8 @@ Never mention the originating application's domain (its entities, tools, storage
 When addressing review feedback, triage first: run the comments through the `engine-review-triage` agent, which
 classifies each as valid, already covered or out of scope and drafts the replies. Fix only the valid ones. Then reply
 to every open review comment after the work is done, referencing the commit SHA that resolves it (for a thread
-not fixed, the reason and the SHA of the round's head commit). Use `gh api graphql` with `addPullRequestReviewThreadReply` (the REST replies endpoint is
-unreliable). Do this without waiting to be asked.
+not fixed, the reason and the SHA of the round's head commit). Use `gh api graphql` with
+`addPullRequestReviewThreadReply` (the REST replies endpoint is unreliable). Do this without waiting to be asked.
 
 ## Tech debt
 
