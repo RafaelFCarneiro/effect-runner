@@ -56,7 +56,7 @@ What an integrator implements:
 - **`TransactionRunner<TTx>`** — `runInTransaction(work: (tx: TTx) => Promise<T>): Promise<T>`. Opens a unit of
   work, commits on success, rolls back when `work` throws. `serializeTransactions(runner)` is the generic decorator
   that makes a runner run one transaction at a time, in arrival order, through an asynchronous queue (see
-  [Contention](#contention)).
+  [Semantics](#semantics)).
 - **`EntityApplier<TTx>`** — per entity, `insert(tx, model, idempotencyKey?)`, `update(tx, model)`,
   `delete(tx, id, version)`, each returning `{ applied, read? }`, plus an optional read-only
   `check(tx, id, version)` (required only for entities a flow checks). Appliers do the mechanical write over `tx`
