@@ -7,10 +7,9 @@ import { PersistOp, type FlowOutcome, type Persistable, type PersistOutcome } fr
 /** Post-commit hook: receives the entity tags a committed batch changed; skipped when nothing was applied. */
 export type PublishChange = (entities: readonly string[]) => void;
 
-// Optional for callers, so `publish` defaults to this no-op.
 const noopPublish: PublishChange = () => {};
 
-// Total attempts per flow; exported so tests assert the policy, not a duplicated literal.
+/** Immediate attempts per flow (version conflicts, and contention without a schedule) before `ctx.conflictError()`. */
 export const MAX_RUN_EFFECTS_ATTEMPTS = 3;
 
 /** Opens a unit of work, commits on success, rolls back on throw. `TTx` is an opaque transaction handle. */
@@ -52,7 +51,6 @@ export type EngineContext<TTx, E> = {
   onPublishError?: (cause: unknown) => void;
 };
 
-/** An applier never states its own entity tag; the engine stamps it from the `Persistable`. */
 type ApplierOutcome = Omit<PersistOutcome, 'entity'>;
 
 /** Mechanical per-entity writes over `tx`; `model` is already row-shaped, hence `unknown`. */
@@ -60,9 +58,8 @@ export type EntityApplier<TTx> = {
   insert: (tx: TTx, model: unknown, idempotencyKey?: string) => Promise<ApplierOutcome>;
   update: (tx: TTx, model: unknown) => Promise<ApplierOutcome>;
   delete: (tx: TTx, id: string, version: number) => Promise<ApplierOutcome>;
-  /** Read-only: `applied: false` when the row is no longer at `version`. Required only for entities a flow checks.
-   *  Must hold the row against concurrent change until commit (e.g. a row lock, or a serializable transaction whose
-   *  serialization failures `isTransientContention` classifies as retryable); a bare read leaves write skew open. */
+  /** Read-only: `applied: false` when the row is no longer at `version`. Must hold the row until commit
+   *  (docs/architecture.md § Read-set validation); required only for entities a flow checks. */
   check?: (tx: TTx, id: string, version: number) => Promise<ApplierOutcome>;
 };
 
@@ -96,11 +93,9 @@ const forwardCheck = <TTx>(applier: EntityApplier<TTx>): EntityApplier<TTx>['che
  * Wraps an applier's `insert`, `update` and `delete` so a failure `isConflict` matches raises `VersionConflict`
  * (keeping the original as `cause`); any other failure rethrows untouched. `check` only reads, so it passes through.
  */
-// Curried rather than purried: a factory built once and applied to many appliers, never used in a pipe.
 export const raiseConflictWhen =
   (isConflict: IsConflict) =>
   <TTx>(applier: EntityApplier<TTx>): EntityApplier<TTx> => ({
-    // Forwarded member by member: a spread would drop a class-based applier's prototype methods.
     insert: (tx, model, idempotencyKey) =>
       rethrowAsConflict(isConflict, () => applier.insert(tx, model, idempotencyKey)),
     update: (tx, model) => rethrowAsConflict(isConflict, () => applier.update(tx, model)),
@@ -116,7 +111,6 @@ const resolveApplier = <TTx>(registry: ApplierRegistry<TTx>, entity: string): En
 
 type CheckPersistable = Extract<Persistable, { op: typeof PersistOp.enum.check }>;
 
-// A check writes nothing, so it yields no PersistOutcome and never reaches the published change set.
 const verifyRead = async <TTx>(tx: TTx, registry: ApplierRegistry<TTx>, p: CheckPersistable): Promise<void> => {
   const applier = resolveApplier(registry, p.entity);
   if (!applier.check) throw new Error(`runEffects: applier for entity "${p.entity}" does not implement check`);
@@ -133,7 +127,6 @@ const applyPersistable = async <TTx>(
   const outcome = await (async (): Promise<ApplierOutcome> => {
     switch (p.op) {
       case PersistOp.enum.insert:
-        // An idempotent-duplicate no-op reports `applied: false` — inserts never retry here.
         return applier.insert(tx, p.model, p.idempotencyKey);
       case PersistOp.enum.update: {
         const updateOutcome = await applier.update(tx, p.model);
@@ -262,8 +255,8 @@ const attempt = <T, E, TTx>(
   );
 
 /**
- * Runs `flow` and applies its batch atomically, retrying as docs/architecture.md § Contention describes, then
- * `ctx.conflictError()`. `publish` fires only after a commit that wrote.
+ * Runs `flow` and applies its batch atomically, retrying as docs/architecture.md (Semantics: Contention) describes,
+ * then `ctx.conflictError()`. `publish` fires only after a commit that wrote.
  */
 export const runEffects = <T, E, TTx>(
   ctx: EngineContext<TTx, E>,
@@ -276,9 +269,8 @@ export const runEffects = <T, E, TTx>(
 export type SequenceOutcome<T, E> = Result<T, E>;
 
 /**
- * Applies independent units in order, each with its own transaction and retry (same semantics as `runEffects`).
- * `flowFor(item)` runs only after earlier units settle, so each sees the previous unit's commits. A unit's
- * error is recorded and the loop continues (partial success); an unexpected throw still propagates.
+ * Applies independent units in order, each with its own transaction and retry; `flowFor(item)` runs only after
+ * earlier units settle. A unit's error is recorded and the loop continues; an unexpected throw propagates.
  */
 export const runEffectsSequence = async <I, T, E, TTx>(
   ctx: EngineContext<TTx, E>,

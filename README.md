@@ -206,6 +206,8 @@ Delivery across processes is at-most-once and best-effort. See [Across processes
 - [ADR 0003](docs/adr/0003-relayed-change-bus.md) — the store-backed change bus across processes
 - [ADR 0004](docs/adr/0004-serialized-transactions-and-contention-backoff.md) — serialized transactions and asynchronous contention backoff
 
+Release notes are on [GitHub Releases](https://github.com/RafaelFCarneiro/effect-runner/releases).
+
 ## Why
 
 Extracted from a personal-finance app so the write-path engine — the part that is pure plumbing, not domain —

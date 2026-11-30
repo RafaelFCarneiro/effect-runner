@@ -26,5 +26,5 @@ jobs:
           cache: npm
       - run: npm install -g npm@latest # trusted publishing needs npm >= 11.5.1
       - run: npm ci
-      - run: npm run lint && npm run typecheck && npm run test && npm run build
+      - run: npm run lint && npm run typecheck && npm run test && npm run build && npm run check:consumer
       - run: npm stage publish --access public

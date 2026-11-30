@@ -37,14 +37,12 @@ export const createRelayedChangeBus = <E>({
   const appendLater = (event: E): void => {
     queue.tail = queue.tail
       .then(() => (shouldAppend(event) ? store.append({ event, origin, createdAt: clock().toISOString() }) : undefined))
-      // The tail must never reject, or one failure would stop every later append.
       .catch((cause: unknown) => runIsolated(() => onError?.(cause)));
   };
 
   return {
     bus: {
       publish: (event) => {
-        // Queued before delivery so a listener that publishes in turn cannot reorder the log; the append itself still runs after.
         appendLater(event);
         local.publish(event);
       },

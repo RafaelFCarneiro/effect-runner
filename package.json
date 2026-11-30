@@ -45,7 +45,7 @@
     "typecheck": "tsc --noEmit",
     "lint": "eslint src test",
     "test": "vitest run",
-    "prepublishOnly": "npm run lint && npm run typecheck && npm run test && npm run build",
+    "prepublishOnly": "npm run lint && npm run typecheck && npm run test && npm run build && npm run check:consumer",
     "check:consumer": "tsc -p test/consumer/tsconfig.json"
   },
   "publishConfig": {

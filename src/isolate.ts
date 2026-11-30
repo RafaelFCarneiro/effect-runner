@@ -1,12 +1,11 @@
-// `Promise.resolve` normalizes foreign thenables, whose `then` may not accept an omitted fulfil handler.
 const ignoreFailure = (): void => {};
 
 const isThenable = (value: unknown): value is PromiseLike<unknown> =>
   typeof (value as { then?: unknown } | null | undefined)?.then === 'function';
 
 /**
- * Runs `work` so it can never fail its caller: a sync throw or async rejection goes to `onFailure`, and a
- * failing `onFailure` is dropped. Promises are observed, not awaited, so delivery never delays the caller.
+ * Runs `work` so it never fails or delays its caller: a throw or rejection goes to `onFailure`, and a failing
+ * `onFailure` is dropped.
  */
 export const runIsolated = (work: () => unknown, onFailure: (cause: unknown) => unknown = ignoreFailure): void => {
   const report = (cause: unknown): void => {

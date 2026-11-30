@@ -94,23 +94,27 @@ harder to understand? If not, keep it simple.
 
 ## Comments
 
-Comments carry what the code cannot: **why**, never **what**.
+A comment stays only when a name, a structure or a test can't carry the reason. Prefer a test.
 
-- Write a comment only for an invariant, a trade-off, a non-obvious constraint, or a deliberate deviation.
-- Be terse. One or two lines is the norm; a paragraph needs a reason. If a comment grows past a short block,
-  the design usually belongs in `docs/architecture.md` or an ADR — link it instead.
+- Before writing one, ask whether a better name, a declarative structure or a test would carry the reason. If so, do
+  that instead. What is left is an invariant, a trade-off, a non-obvious constraint or a deliberate deviation.
+- An export's JSDoc is at most two lines of contract for callers (what it guarantees, what the caller supplies), never
+  the implementation. Rationale longer than that belongs in `docs/architecture.md` or an ADR.
 - Never restate the signature, the types, or the next line. Never narrate history ("previously…", "now we…")
   or cite where it's used from; that rots.
 - No ticket, phase, or decision-number references in source comments; the ADR or git history holds those.
-- Doc comments on exported API state the contract (what it guarantees, what the caller supplies) in a sentence
-  or two, not the implementation.
 
 ```ts
-// ✅ DO — one line, states the why
-// Exported so tests assert the real policy instead of duplicating the literal.
-export const MAX_RUN_EFFECTS_ATTEMPTS = 3;
+// ✅ DO — an export's JSDoc: two lines of contract
+/**
+ * Runs the runner's transactions one at a time, in arrival order. A transaction must never start another through
+ * it: the inner one would wait for itself.
+ */
+export const serializeTransactions = …
 
-// ❌ DON'T — five lines re-explaining what the name and type already say
+// ❌ DON'T — a comment a test already covers (changeBus.test.ts: an unsubscribe during publish)
+// Snapshot so (un)subscribing from inside a listener never alters the in-flight round.
+publish: (event) => [...listeners].forEach(…),
 ```
 
 ## Static imports over inline dynamic `import()`

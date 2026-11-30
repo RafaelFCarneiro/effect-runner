@@ -17,7 +17,6 @@ export const createMemoryChangeLogStore = <E>({ withToken = true }: { withToken?
   const calls: MemoryChangeLogStore<E>['calls'] = { append: 0, latestId: 0, readAfter: [], changeToken: 0, pruneBefore: [] };
   const token = { value: 0 as unknown };
   const hooks: MemoryChangeLogStore<E>['hooks'] = {};
-  // Monotonic like a real log: pruning must never let an id be reused.
   const counter = { last: 0 };
   const nextId = (): number => ++counter.last;
 
