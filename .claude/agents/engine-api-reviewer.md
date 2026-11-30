@@ -18,8 +18,9 @@ ADR 0001 before judging.
 
 1. **Every public export, classified.** `src/index.ts` re-exports whole modules (`export *` from `changeBus`,
    `changeLog`, `changeRelay`, `engine`, `persistable`, `relayedChangeBus`), so any exported symbol added, removed or
-   changed in those modules is public. Check them against `test/publicApi.test.ts`, which pins the list: a new,
-   removed or renamed export must change it. List the changes with
+   changed in those modules is public. `test/publicApi.test.ts` pins only the runtime exports (functions,
+   constants, schemas, classes): a new, removed or renamed one must change that list. A type-only export is erased and
+   never appears there. List the changes with
    `git diff origin/main...HEAD -- 'src/*.ts' | grep -E '^[+-]export'` and read the rest of each hunk for member-level
    changes. `isolate.ts` and `unreadToken.ts` must stay out of `index.ts`. Classify each change:
    - **major**: a removal or rename; a narrowed accepted type or a widened returned type; a new required member on a
@@ -40,9 +41,9 @@ ADR 0001 before judging.
    credit (README "Why", ADR 0001).
 5. **No error taxonomy.** No new concrete error type a consumer must adopt or catch (`VersionConflict` is the one
    sentinel). Retry exhaustion goes through the injected `conflictError`.
-6. **Public API tests.** A new export is in the list `test/publicApi.test.ts` pins and, when it is a type or a
-   function a consumer calls, a use in `test/consumer/consumer.ts` (compiled against `dist/` by
-   `npm run check:consumer`). A removed export has its assertion removed on purpose.
+6. **Public API tests.** A new runtime export is in the list `test/publicApi.test.ts` pins. A new type-only export is
+   used in `test/consumer/consumer.ts` (compiled against `dist/` by `npm run check:consumer`) or in a `*.test-d.ts`
+   type test; never require a type in the runtime list. A removed export has its assertion or use removed on purpose.
 
 ## Report
 
