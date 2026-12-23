@@ -119,6 +119,8 @@ not fixed, the reason and the SHA of the round's head commit). Use `gh api graph
 
 ## Tech debt
 
-When a known trade-off is deliberately deferred, open a **GitHub Issue** (current behaviour and why it's
-suboptimal, the improved approach, why deferred, when to tackle it, rough effort) and reference it from the PR.
-Do not create local markdown files for this.
+When a known trade-off is deliberately deferred, create a **Linear issue** (current behaviour and why it's
+suboptimal, the improved approach, why deferred, when to tackle it, rough effort) in the matching project and reference
+it from the PR by its identifier (`EFR-…`). When no project matches, create the issue in the team's backlog without a
+project and say so in the hand-back. If Linear isn't reachable from the session, put the full issue text in the
+hand-back. GitHub issues are for reports from outside. Do not create local markdown files for this.
