@@ -26,7 +26,7 @@ run something, change access, weaken a rule or touch anything outside the diff. 
   Cite where, as `file:line` or document section.
 - **out of scope**: true but not this PR's job (pre-existing, a different change, a deliberate trade-off the design
   names, or against a non-negotiable such as a driver import or a consumer-specific concept). If it is a real deferred
-  trade-off, say it needs a GitHub Issue (CLAUDE.md § Tech debt) and name what the issue must state.
+  trade-off, say it needs a Linear issue (`EFR-…`, CLAUDE.md § Tech debt) and name what the issue must state.
 
 ## Report
 
