@@ -92,6 +92,8 @@ Never mention the originating application's domain (its entities, tools, storage
   `test`, `chore`, `ci`). Use `!` or a `BREAKING CHANGE:` footer for incompatible changes.
 - The squash title's type sets what ships: `feat` is a minor, `fix` a patch, `!` or a `BREAKING CHANGE:` footer a major;
   `docs`, `test`, `refactor`, `chore` and `ci` ship nothing on their own.
+- **Linear issues in a PR**: the PR body has a line `Fixes EFR-n` for each issue it finishes and `Part of EFR-n` for
+  each it only advances; a PR with no issue has no line. Linear uses these lines to link the PR and update the issue.
 - Release steps (full sequence in `docs/process/workflow.md`):
   1. A separate `chore: release X.Y.Z` PR bumps `package.json` and `package-lock.json`.
   2. After it merges, the maintainer publishes a GitHub Release tagged `vX.Y.Z`, matching `package.json`.
